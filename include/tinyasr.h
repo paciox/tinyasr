@@ -132,12 +132,16 @@ void tinyasr_set_parallel_for(tinyasr_models *m, tinyasr_parallel_for parallel_f
  * reason in err (may be NULL). To choose among several, see tinylid_detect; to change the language, start a new session.
  * clock: monotonic seconds, or NULL. beam: beam width of the full-context passes (0: the default, 4; 1: greedy,
  * fastest; streaming text is always greedy). push / finish return a JSON array of events:
- *   {"type":"commit","words":[{"text":"Hello,","start":0.52,"end":0.9}, ...]}   final words, appended
+ *   {"type":"commit","words":[{"text":"Hello,","start":0.52,"end":0.9,"conf":0.97}, ...]}   final words, appended
  *   {"type":"replace","words":[...]}   at finish when tinypar is set: replaces all committed words of the session with full-context paragraphs
  *   {"type":"partial","open":[...],"tail":[...]}   words not final yet (replace the previous partial); in a pause the
  *                                                  end-of-turn head says the speaker goes on after, the last ends "..."
  *   {"type":"eou","at":3.1,"p":0.93}   the end-of-turn head at a pause (> 0.5: the sentence ends); also at finish when
- *                                      the last sentence is open: <= 0.5, its last word ends "..." (cut off mid-thought)
+ *                                      the last sentence is open: <= 0.5, its last word ends "..." (cut off mid-thought).
+ *                                      Not a confidence in the text: that is each word's "conf".
+ * Every word has "conf" in [0, 1]: how sure the recognizer is of it (geometric mean of its tokens' probabilities in
+ * the pass that wrote it; 1 for paragraph breaks). Higher is surer; a ranking score, not a calibrated probability:
+ * validate thresholds per model on your own audio. It says nothing of words the recognizer missed.
  */
 /* NULL if m is NULL. */
 tinyasr_session *tinyasr_session_new(const tinyasr_models *m, const char *lang, double (*clock)(void), uint32_t beam,
@@ -160,8 +164,8 @@ void tinyasr_session_free(tinyasr_session *s);
 /* A recorded file, fed in chunks (16 kHz mono float; lang (exactly one), beam and err as for sessions): only the full-context pass,
  * piece by piece, with a bounded sliding window (~2-3 MiB RAM even for hour-long recordings).
  * Call tinyasr_file_push with chunks of audio, drain ready pieces with tinyasr_file_next (returns a JSON array of
- * {"text","start","end"} in seconds, or NULL when more audio is needed), then call tinyasr_file_finish and drain
- * tinyasr_file_next until NULL. Returns NULL as tinyasr_session_new does. */
+ * {"text","start","end","conf"}, times in seconds, or NULL when more audio is needed), then call tinyasr_file_finish
+ * and drain tinyasr_file_next until NULL. Returns NULL as tinyasr_session_new does. */
 tinyasr_file *tinyasr_file_new(const tinyasr_models *m, const char *lang, uint32_t beam, char *err, size_t err_len);
 void tinyasr_file_set_context(tinyasr_file *f, const char *title, const char *description,
                               const char *caption, float score);
