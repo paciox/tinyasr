@@ -368,8 +368,9 @@ impl<'m> Session<'m> {
         }
         // A late full stop can trigger a refresh even after the last sentence was frozen.
         // Don't decode an empty pause as another sentence, including at finish. A word
-        // from the stream is enough to keep short speech the VAD might have missed.
-        if !self.spoke && self.open.is_empty() && !self.stream_words().iter().any(|w| {
+        // from the stream is enough to keep short speech the VAD might have missed. A sound that ended with no words yet
+        // (`late`) is not an empty pause: it is heard again with more silence behind it.
+        if !self.spoke && !self.late && self.open.is_empty() && !self.stream_words().iter().any(|w| {
             w.t >= self.open0 as f64 / SR as f64 && w.w.chars().any(char::is_alphanumeric)
         }) {
             self.full_dirty = false;
